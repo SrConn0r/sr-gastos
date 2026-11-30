@@ -103,7 +103,9 @@ function RecurringForm({
                     </div>
 
                     <div className="grid gap-2">
-                        <Label htmlFor="category_id">Categoría (opcional)</Label>
+                        <Label htmlFor="category_id">
+                            Categoría (opcional)
+                        </Label>
                         <Select
                             name="category_id"
                             defaultValue={

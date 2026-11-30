@@ -38,6 +38,7 @@ import { dashboard } from '@/routes';
 import type { Category, Currency, RecurringExpense } from '@/types';
 
 type Props = {
+    period: { start: string; end: string };
     currency: Currency;
     totals: {
         currency: Currency;
@@ -73,6 +74,7 @@ const chartConfig = {
 const compact = new Intl.NumberFormat('es-CO', { notation: 'compact' });
 
 export default function Dashboard({
+    period,
     currency,
     totals,
     budgets,
@@ -105,7 +107,10 @@ export default function Dashboard({
         <>
             <Head title="Inicio" />
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-                <Heading title="Inicio" description="Resumen del mes actual" />
+                <Heading
+                    title="Inicio"
+                    description={`Resumen del ${formatDay(period.start)} al ${formatDay(period.end)}`}
+                />
 
                 <section className="relative overflow-hidden rounded-xl bg-primary p-6 text-primary-foreground">
                     <div

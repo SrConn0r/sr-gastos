@@ -30,6 +30,7 @@ class ProfileUpdateTest extends TestCase
             ->patch(route('profile.update'), [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'payday' => 15,
             ]);
 
         $response
@@ -38,6 +39,7 @@ class ProfileUpdateTest extends TestCase
 
         $user->refresh();
 
+        $this->assertSame(15, $user->payday);
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
         $this->assertNull($user->email_verified_at);

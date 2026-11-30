@@ -7,6 +7,7 @@ use App\Enums\Currency;
 use App\Models\Category;
 use App\Models\RecurringExpense;
 use App\Models\Transaction;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -18,19 +19,22 @@ class DashboardController extends Controller
     {
         // Currencies are never mixed or converted: charts show one at a time.
         $currency = Currency::tryFrom((string) $request->query('currency')) ?? Currency::COP;
-        $thisMonth = now()->startOfMonth();
-        $firstMonth = $thisMonth->copy()->subMonths(11);
+        // Reports follow pay periods (e.g. the 30th to the 29th), not calendar months.
+        $user = $request->user();
+        $periodStart = $user->payPeriodStart(CarbonImmutable::today());
+        $periodEnd = $user->paydayIn($periodStart->startOfMonth()->addMonth())->subDay();
+        $firstStart = $user->paydayIn($periodStart->startOfMonth()->subMonths(11));
 
         // ponytail: aggregates a year of rows in PHP; move to SQL GROUP BY if volume grows past a household.
         $transactions = Transaction::with(['category:id,name,type', 'account:id,name'])
-            ->whereBetween('date', [$firstMonth->toDateString(), $thisMonth->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('date', [$firstStart->toDateString(), $periodEnd->toDateString()])
             ->get();
 
         $sum = fn (Collection $items, CategoryType $type): float => (float) $items
             ->filter(fn (Transaction $t) => $t->category->type === $type)
             ->sum('amount');
 
-        $month = $transactions->filter(fn (Transaction $t) => $t->date->gte($thisMonth));
+        $month = $transactions->filter(fn (Transaction $t) => $t->date->toDateString() >= $periodStart->toDateString());
 
         $totals = collect(Currency::cases())
             ->map(function (Currency $code) use ($month, $sum) {
@@ -82,16 +86,18 @@ class DashboardController extends Controller
         $inCurrency = $transactions->where('currency', $currency);
 
         $expensesByCategory = $inCurrency
-            ->filter(fn (Transaction $t) => $t->date->gte($thisMonth) && $t->category->type === CategoryType::Expense)
+            ->filter(fn (Transaction $t) => $t->date->toDateString() >= $periodStart->toDateString() && $t->category->type === CategoryType::Expense)
             ->groupBy('category.name')
             ->map(fn (Collection $items, string $name) => ['category' => $name, 'total' => (float) $items->sum('amount')])
             ->sortByDesc('total')
             ->values();
 
-        $byMonth = $inCurrency->groupBy(fn (Transaction $t) => $t->date->format('Y-m'));
-        $monthly = collect(range(11, 0))->map(function (int $monthsAgo) use ($thisMonth, $byMonth, $sum) {
-            $key = $thisMonth->copy()->subMonths($monthsAgo)->format('Y-m');
-            $items = $byMonth->get($key, collect());
+        // A period is named after the month holding most of it: 30 Nov – 29 Dec is December.
+        $label = fn (CarbonImmutable $start): string => $start->addDays(15)->format('Y-m');
+        $byPeriod = $inCurrency->groupBy(fn (Transaction $t) => $label($user->payPeriodStart(CarbonImmutable::parse($t->date))));
+        $monthly = collect(range(11, 0))->map(function (int $periodsAgo) use ($user, $periodStart, $byPeriod, $label, $sum) {
+            $key = $label($user->paydayIn($periodStart->startOfMonth()->subMonths($periodsAgo)));
+            $items = $byPeriod->get($key, collect());
 
             return [
                 'month' => $key,
@@ -107,7 +113,7 @@ class DashboardController extends Controller
             ->filter(fn (RecurringExpense $item) => in_array($item->status(), ['pending', 'overdue'], true))
             ->map(fn (RecurringExpense $item) => [
                 ...$item->toArray(),
-                'due_date' => $item->dueDateIn($thisMonth)?->toDateString(),
+                'due_date' => $item->dueDateIn(CarbonImmutable::today()->startOfMonth())?->toDateString(),
                 'overdue' => $item->status() === 'overdue',
             ])
             ->sortBy('due_date')
@@ -115,6 +121,7 @@ class DashboardController extends Controller
 
         return Inertia::render('dashboard', [
             'currency' => $currency->value,
+            'period' => ['start' => $periodStart->toDateString(), 'end' => $periodEnd->toDateString()],
             'totals' => $totals,
             'budgets' => $budgets,
             'byAccount' => $byAccount,

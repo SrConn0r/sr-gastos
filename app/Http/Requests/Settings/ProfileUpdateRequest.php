@@ -28,6 +28,9 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return [
+            ...$this->profileRules($this->user()->id),
+            'payday' => ['sometimes', 'integer', 'between:1,31'],
+        ];
     }
 }

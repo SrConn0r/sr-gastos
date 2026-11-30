@@ -149,6 +149,25 @@ export default function Profile({
                                     <InputError message={errors.email} />
                                 </div>
 
+                                <div className="grid gap-2">
+                                    <Label htmlFor="payday">Día de pago</Label>
+                                    <Input
+                                        id="payday"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min="1"
+                                        max="31"
+                                        defaultValue={user.payday}
+                                        name="payday"
+                                        required
+                                    />
+                                    <p className="text-sm text-muted-foreground">
+                                        El resumen del mes va desde este día
+                                        hasta el día anterior del mes siguiente.
+                                    </p>
+                                    <InputError message={errors.payday} />
+                                </div>
+
                                 {mustVerifyEmail &&
                                     user.email_verified_at === null && (
                                         <p className="text-sm text-muted-foreground">
