@@ -44,6 +44,19 @@ it('creates fixed expenses and yearly subscriptions', function () {
         ->and($domain)->frequency->toBe(Frequency::Yearly)->month->toBe(3);
 });
 
+it('files recurring expenses without a category under one named after their kind', function () {
+    foreach (['fixed', 'subscription', 'fixed'] as $kind) {
+        $this->post(route('recurring-expenses.store'), [
+            'kind' => $kind, 'name' => 'Item', 'category_id' => '', 'amount' => 10,
+            'currency' => 'COP', 'frequency' => 'monthly', 'day' => 5,
+        ])->assertSessionHasNoErrors();
+    }
+
+    expect(RecurringExpense::with('category')->orderBy('id')->get()->pluck('category.name')->all())
+        ->toBe(['Gastos fijos', 'Suscripciones', 'Gastos fijos'])
+        ->and(Category::count())->toBe(2);
+});
+
 it('validates recurring expenses', function (array $data, string $field) {
     $category = Category::factory()->create();
 

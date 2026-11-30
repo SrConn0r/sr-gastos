@@ -103,7 +103,7 @@ function RecurringForm({
                     </div>
 
                     <div className="grid gap-2">
-                        <Label htmlFor="category_id">Categoría</Label>
+                        <Label htmlFor="category_id">Categoría (opcional)</Label>
                         <Select
                             name="category_id"
                             defaultValue={
@@ -111,7 +111,13 @@ function RecurringForm({
                             }
                         >
                             <SelectTrigger id="category_id" className="w-full">
-                                <SelectValue placeholder="Selecciona una categoría" />
+                                <SelectValue
+                                    placeholder={
+                                        kind === 'fixed'
+                                            ? 'Automática: Gastos fijos'
+                                            : 'Automática: Suscripciones'
+                                    }
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 {categories.map((category) => (
