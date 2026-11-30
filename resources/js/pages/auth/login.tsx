@@ -76,6 +76,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 <Checkbox
                                     id="remember"
                                     name="remember"
+                                    defaultChecked
                                     tabIndex={3}
                                 />
                                 <Label htmlFor="remember">Recordarme</Label>
