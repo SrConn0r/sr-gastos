@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowLeftRight,
     CalendarClock,
+    HandCoins,
     House,
     Landmark,
     LayoutGrid,
@@ -23,6 +24,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as accounts } from '@/routes/accounts';
 import { index as categories } from '@/routes/categories';
+import { index as debts } from '@/routes/debts';
 import { index as fixedExpenses } from '@/routes/fixed-expenses';
 import { index as inboundEmails } from '@/routes/inbound-emails';
 import { index as subscriptions } from '@/routes/subscriptions';
@@ -36,6 +38,7 @@ export const mainNavItems: NavItem[] = [
     { title: 'Cuentas', href: accounts(), icon: Landmark },
     { title: 'Gastos fijos', href: fixedExpenses(), icon: House },
     { title: 'Suscripciones', href: subscriptions(), icon: CalendarClock },
+    { title: 'Me deben', href: debts(), icon: HandCoins },
     { title: 'Categorías', href: categories(), icon: Tags },
     { title: 'Correos', href: inboundEmails(), icon: Mail },
 ];

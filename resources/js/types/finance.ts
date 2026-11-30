@@ -86,3 +86,22 @@ export type InboundEmail = {
         'id' | 'title' | 'amount' | 'currency'
     > | null;
 };
+
+export type DebtPayment = {
+    id: number;
+    amount: string;
+    date: string;
+};
+
+export type Debt = {
+    id: number;
+    person: string;
+    concept: string;
+    amount: string;
+    currency: Currency;
+    date: string;
+    note: string | null;
+    payments: DebtPayment[];
+    paid: number;
+    remaining: number;
+};

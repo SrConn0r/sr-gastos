@@ -81,7 +81,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $first->setDay(min($this->payday, $first->daysInMonth));
     }
 
-    /** Public URL of the profile photo, or null to fall back to initials. */
+    /**
+     * Public URL of the profile photo, or null to fall back to initials.
+     *
+     * @return Attribute<string|null, never>
+     */
     protected function avatar(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->avatar_path
