@@ -35,6 +35,8 @@ import type {
 type Props = {
     categories: Pick<Category, 'id' | 'name' | 'type'>[];
     accounts?: Pick<Account, 'id' | 'name' | 'currency' | 'archived_at'>[];
+    /** Fixed bills and subscriptions an expense can be linked to as their payment. */
+    recurring?: Pick<RecurringExpense, 'id' | 'name' | 'kind' | 'active'>[];
     transaction?: Transaction;
     /** Prefills a new expense, e.g. the payment of a fixed bill or subscription. */
     payment?: RecurringExpense;
@@ -46,6 +48,7 @@ type Props = {
 export function TransactionDialog({
     categories,
     accounts,
+    recurring,
     transaction,
     payment,
     trigger,
@@ -69,6 +72,7 @@ export function TransactionDialog({
                 <TransactionForm
                     categories={categories}
                     accounts={accounts}
+                    recurring={recurring}
                     transaction={transaction}
                     payment={payment}
                     onSuccess={() => setOpen(false)}
@@ -82,6 +86,7 @@ export function TransactionDialog({
 function TransactionForm({
     categories,
     accounts,
+    recurring,
     transaction,
     payment,
     onSuccess,
@@ -101,6 +106,14 @@ function TransactionForm({
     const selectableAccounts = (accounts ?? []).filter(
         (account) =>
             !account.archived_at || account.id === transaction?.account_id,
+    );
+    const [recurringId, setRecurringId] = useState(
+        transaction?.recurring_expense_id
+            ? String(transaction.recurring_expense_id)
+            : 'none',
+    );
+    const selectableRecurring = (recurring ?? []).filter(
+        (item) => item.active || item.id === transaction?.recurring_expense_id,
     );
     const categoryId = transaction?.category_id ?? payment?.category_id;
     const today = new Date().toLocaleDateString('en-CA');
@@ -185,6 +198,49 @@ function TransactionForm({
                         </Select>
                         <InputError message={errors.category_id} />
                     </div>
+
+                    {recurring && !payment && type === 'expense' && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="recurring">
+                                Pago de un gasto fijo o suscripción
+                            </Label>
+                            <input
+                                type="hidden"
+                                name="recurring_expense_id"
+                                value={
+                                    recurringId === 'none' ? '' : recurringId
+                                }
+                            />
+                            <Select
+                                value={recurringId}
+                                onValueChange={setRecurringId}
+                            >
+                                <SelectTrigger
+                                    id="recurring"
+                                    className="w-full"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">
+                                        Ninguno
+                                    </SelectItem>
+                                    {selectableRecurring.map((item) => (
+                                        <SelectItem
+                                            key={item.id}
+                                            value={String(item.id)}
+                                        >
+                                            {item.name} ·{' '}
+                                            {item.kind === 'fixed'
+                                                ? 'Gasto fijo'
+                                                : 'Suscripción'}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.recurring_expense_id} />
+                        </div>
+                    )}
 
                     {accounts && (
                         <div className="grid gap-2">

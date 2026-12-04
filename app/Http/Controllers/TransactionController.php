@@ -6,6 +6,7 @@ use App\Http\Requests\TransactionFilterRequest;
 use App\Http\Requests\TransactionRequest;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\RecurringExpense;
 use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,7 @@ class TransactionController extends Controller
             'transactions' => $transactions,
             'categories' => Category::orderBy('name')->get(['id', 'name', 'type']),
             'accounts' => Account::orderBy('name')->get(['id', 'name', 'currency', 'archived_at']),
+            'recurring' => RecurringExpense::orderBy('name')->get(['id', 'name', 'kind', 'active']),
             'filters' => (object) $filters,
         ]);
     }

@@ -2,6 +2,7 @@
 
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\RecurringExpense;
 use App\Models\Transaction;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -111,6 +112,19 @@ it('clears the review flag when a movement is edited', function () {
     ])->assertSessionHasNoErrors();
 
     expect($transaction->fresh()->needs_review)->toBeFalse();
+});
+
+it('links an existing movement to a fixed bill and unlinks it', function () {
+    $transaction = Transaction::factory()->create();
+    $rent = RecurringExpense::factory()->create(['day' => 5]);
+    $data = ['title' => 'Arriendo', 'amount' => 10, 'currency' => 'COP', 'date' => '2026-11-20', 'category_id' => $transaction->category_id];
+    $status = fn () => RecurringExpense::withMax('transactions as last_paid_on', 'date')->find($rent->id)->status();
+
+    $this->put(route('transactions.update', $transaction), [...$data, 'recurring_expense_id' => $rent->id])->assertSessionHasNoErrors();
+    expect($status())->toBe('paid');
+
+    $this->put(route('transactions.update', $transaction), [...$data, 'recurring_expense_id' => ''])->assertSessionHasNoErrors();
+    expect($transaction->fresh()->recurring_expense_id)->toBeNull()->and($status())->toBe('overdue');
 });
 
 it('filters movements by account and by review flag', function () {

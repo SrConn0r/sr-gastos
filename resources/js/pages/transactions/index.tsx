@@ -24,7 +24,13 @@ import {
 } from '@/components/ui/select';
 import { CURRENCIES, cn, formatDate, formatMoney } from '@/lib/utils';
 import { destroy, index } from '@/routes/transactions';
-import type { Account, Category, Paginated, Transaction } from '@/types';
+import type {
+    Account,
+    Category,
+    Paginated,
+    RecurringExpense,
+    Transaction,
+} from '@/types';
 
 type Filters = Partial<
     Record<
@@ -44,6 +50,7 @@ type Props = {
     transactions: Paginated<Transaction>;
     categories: Pick<Category, 'id' | 'name' | 'type'>[];
     accounts: Pick<Account, 'id' | 'name' | 'currency' | 'archived_at'>[];
+    recurring: Pick<RecurringExpense, 'id' | 'name' | 'kind' | 'active'>[];
     filters: Filters;
 };
 
@@ -76,6 +83,7 @@ export default function Transactions({
     transactions,
     categories,
     accounts,
+    recurring,
     filters,
 }: Props) {
     const [showFilters, setShowFilters] = useState(
@@ -97,6 +105,7 @@ export default function Transactions({
                     <TransactionDialog
                         categories={categories}
                         accounts={accounts}
+                        recurring={recurring}
                         trigger={
                             <Button>
                                 <Plus /> Nuevo
@@ -293,6 +302,7 @@ export default function Transactions({
                                         key={transaction.id}
                                         categories={categories}
                                         accounts={accounts}
+                                        recurring={recurring}
                                         transaction={transaction}
                                         footer={
                                             <ConfirmDelete

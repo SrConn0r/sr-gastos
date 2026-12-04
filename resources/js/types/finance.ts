@@ -24,6 +24,7 @@ export type Transaction = {
     account: { id: number; name: string } | null;
     needs_review: boolean;
     inbound_email_id: number | null;
+    recurring_expense_id: number | null;
 };
 
 export type Paginated<T> = {
