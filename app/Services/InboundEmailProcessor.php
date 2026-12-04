@@ -10,6 +10,7 @@ use App\Enums\InboundEmailStatus;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\InboundEmail;
+use App\Models\RecurringExpense;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -56,8 +57,9 @@ final class InboundEmailProcessor
     {
         $accounts = Account::active()->orderBy('name')->get();
         $categories = Category::orderBy('type')->orderBy('name')->get();
+        $recurring = RecurringExpense::with('category')->where('active', true)->orderBy('name')->get();
 
-        $result = ($this->categorize)($email, $accounts, $categories);
+        $result = ($this->categorize)($email, $accounts, $categories, $recurring);
 
         $email->fill(['ai_result' => $result, 'error' => null, 'processed_at' => now()]);
 
@@ -88,7 +90,18 @@ final class InboundEmailProcessor
         $currency = Currency::tryFrom((string) ($result['currency'] ?? '')) ?? $account->currency ?? Currency::COP;
         $review = $review || $currency !== ($account->currency ?? $currency);
 
-        $category = $categories->first(fn (Category $c) => $c->id === (int) ($result['category_id'] ?? 0) && $c->type === $type);
+        $date = $this->date($result['date'] ?? null) ?? $email->received_at->toDateString();
+
+        // A payment of a fixed bill or subscription, unless that one already has a payment that month.
+        $paid = $type === CategoryType::Expense
+            ? $recurring->first(fn (RecurringExpense $r) => $r->id === (int) ($result['recurring_expense_id'] ?? 0) && $r->currency === $currency)
+            : null;
+        if ($paid?->transactions()->whereBetween('date', [Date::parse($date)->startOfMonth()->toDateString(), Date::parse($date)->endOfMonth()->toDateString()])->exists()) {
+            $paid = null;
+        }
+
+        $category = $paid->category
+            ?? $categories->first(fn (Category $c) => $c->id === (int) ($result['category_id'] ?? 0) && $c->type === $type);
         if ($category === null) {
             $review = true;
             $category = Category::firstOrCreate([
@@ -99,16 +112,17 @@ final class InboundEmailProcessor
 
         $title = trim((string) ($result['title'] ?? '')) ?: ($email->subject ?: 'Movimiento automático');
 
-        DB::transaction(function () use ($email, $result, $amount, $currency, $account, $category, $review, $title) {
+        DB::transaction(function () use ($email, $date, $amount, $currency, $account, $category, $paid, $review, $title) {
             Transaction::create([
                 'title' => Str::limit($title, 255, ''),
                 'amount' => $amount,
                 'currency' => $currency,
-                'date' => $this->date($result['date'] ?? null) ?? $email->received_at->toDateString(),
+                'date' => $date,
                 'category_id' => $category->id,
                 'account_id' => $account?->id,
                 'user_id' => $email->user_id,
                 'inbound_email_id' => $email->id,
+                'recurring_expense_id' => $paid?->id,
                 'needs_review' => $review,
             ]);
 

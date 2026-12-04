@@ -7,6 +7,7 @@ use App\Enums\InboundEmailStatus;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\InboundEmail;
+use App\Models\RecurringExpense;
 use App\Models\Transaction;
 use App\Services\InboundEmailProcessor;
 
@@ -44,7 +45,7 @@ function aiAnswer(array $overrides = []): array
     return [
         'kind' => 'expense', 'amount' => 45000, 'currency' => 'COP', 'date' => '2026-11-23',
         'title' => 'Restaurante El Corral', 'account_id' => test()->account->id,
-        'category_id' => test()->food->id, 'confident' => true, 'reason' => 'Pago QR a restaurante',
+        'category_id' => test()->food->id, 'recurring_expense_id' => null, 'confident' => true, 'reason' => 'Pago QR a restaurante',
         ...$overrides,
     ];
 }
@@ -186,3 +187,29 @@ it('uses the AI date when it is valid', function () {
 
     expect(Transaction::sole()->date->toDateString())->toBe('2026-11-20');
 });
+
+it('links the payment of a subscription the AI recognizes, using its category', function () {
+    $netflix = RecurringExpense::factory()->create(['name' => 'Netflix', 'amount' => 44900, 'currency' => 'COP']);
+    $ai = fakeAi(aiAnswer(['recurring_expense_id' => $netflix->id, 'amount' => 44900]));
+
+    processEmail();
+
+    expect($ai->input)->toContain("id {$netflix->id}: Netflix")
+        ->and(Transaction::sole())->recurring_expense_id->toBe($netflix->id)->category_id->toBe($netflix->category_id);
+});
+
+it('ignores a subscription link that does not fit', function (Closure $setup) {
+    $netflix = RecurringExpense::factory()->create(['currency' => 'COP']);
+    $answer = $setup($netflix) ?? [];
+    fakeAi(aiAnswer(['recurring_expense_id' => $netflix->id, ...$answer]));
+
+    processEmail();
+
+    expect(Transaction::latest('id')->first())->recurring_expense_id->toBeNull()->category_id->not->toBe($netflix->category_id);
+})->with([
+    'other currency' => [fn () => ['currency' => 'USD']],
+    'income' => [fn () => ['kind' => 'income', 'category_id' => test()->salary->id]],
+    'inactive' => [fn (RecurringExpense $r) => $r->update(['active' => false]) ? [] : []],
+    'already paid that month' => [fn (RecurringExpense $r) => Transaction::factory()->for($r->category)->create(['recurring_expense_id' => $r->id, 'date' => '2026-11-02']) ? [] : []],
+    'unknown id' => [fn () => ['recurring_expense_id' => 999]],
+]);

@@ -6,6 +6,7 @@ use App\Ai\AiProvider;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\InboundEmail;
+use App\Models\RecurringExpense;
 use Illuminate\Support\Collection;
 
 /** Reads one Colombian bank notification and says what money moved, where, and in which category. */
@@ -27,6 +28,7 @@ final class CategorizeBankEmail
         - title: a short label for the counterparty, e.g. "Restaurante El Corral" or "Pago de Acme SAS". No amounts.
         - account_id: the listed account the money left or arrived at, matched by institution, last 4 digits ("*****5951", "•9267" and "*0027" all end in those digits) and kind. The bank that sent the email is where the user's money is; the counterparty's bank is not. null if none matches. Never invent ids.
         - category_id: the best listed category whose type matches kind (expense or income). null if none fits. Never invent ids.
+        - recurring_expense_id: only for "expense", the listed fixed bill or subscription this movement pays: the counterparty is clearly that service or payee (e.g. "NETFLIX.COM" pays "Netflix"), the currency matches and the amount is close to the listed one (fixed bills vary a little each month). null if none fits or you are unsure. Never invent ids.
         - confident: false if you guessed the amount, the account or the category.
         - reason: one short Spanish sentence explaining the classification.
 
@@ -38,18 +40,20 @@ final class CategorizeBankEmail
     /**
      * @param  Collection<int, Account>  $accounts
      * @param  Collection<int, Category>  $categories
+     * @param  Collection<int, RecurringExpense>  $recurring
      * @return array<string, mixed>
      */
-    public function __invoke(InboundEmail $email, Collection $accounts, Collection $categories): array
+    public function __invoke(InboundEmail $email, Collection $accounts, Collection $categories, Collection $recurring): array
     {
-        return $this->ai->structured(self::SYSTEM, $this->input($email, $accounts, $categories), self::schema());
+        return $this->ai->structured(self::SYSTEM, $this->input($email, $accounts, $categories, $recurring), self::schema());
     }
 
     /**
      * @param  Collection<int, Account>  $accounts
      * @param  Collection<int, Category>  $categories
+     * @param  Collection<int, RecurringExpense>  $recurring
      */
-    private function input(InboundEmail $email, Collection $accounts, Collection $categories): string
+    private function input(InboundEmail $email, Collection $accounts, Collection $categories, Collection $recurring): string
     {
         $accountLines = $accounts->map(fn (Account $a) => sprintf(
             '- id %d: %s · banco %s · %s · %s%s',
@@ -59,6 +63,11 @@ final class CategorizeBankEmail
 
         $categoryLines = $categories->map(fn (Category $c) => "- id {$c->id}: {$c->name} ({$c->type->value})")->implode("\n");
 
+        $recurringLines = $recurring->map(fn (RecurringExpense $r) => sprintf(
+            '- id %d: %s · %s · %s %s · día %d',
+            $r->id, $r->name, $r->kind->value, $r->amount, $r->currency->value, $r->day,
+        ))->implode("\n") ?: '(ninguno)';
+
         return <<<TEXT
             Titular: {$email->user->name}
 
@@ -67,6 +76,9 @@ final class CategorizeBankEmail
 
             Categorías:
             {$categoryLines}
+
+            Gastos fijos y suscripciones:
+            {$recurringLines}
 
             <email>
             De: {$email->from}
@@ -93,10 +105,11 @@ final class CategorizeBankEmail
                 'title' => $nullable(['type' => 'string']),
                 'account_id' => $nullable(['type' => 'integer']),
                 'category_id' => $nullable(['type' => 'integer']),
+                'recurring_expense_id' => $nullable(['type' => 'integer']),
                 'confident' => ['type' => 'boolean'],
                 'reason' => ['type' => 'string'],
             ],
-            'required' => ['kind', 'amount', 'currency', 'date', 'title', 'account_id', 'category_id', 'confident', 'reason'],
+            'required' => ['kind', 'amount', 'currency', 'date', 'title', 'account_id', 'category_id', 'recurring_expense_id', 'confident', 'reason'],
             'additionalProperties' => false,
         ];
     }
