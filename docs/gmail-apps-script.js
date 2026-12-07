@@ -44,19 +44,38 @@ function sendBankEmails() {
         : startedAt - 3 * 24 * 60 * 60 * 1000;
 
     const emails = [];
-    GmailApp.search(SEARCH + ' newer_than:3d').forEach(function (thread) {
-        // Gmail groups notifications with the same subject into one thread: read every message.
-        thread.getMessages().forEach(function (message) {
-            if (message.getDate().getTime() < since) return;
-            emails.push({
-                message_id: message.getId(),
-                from: message.getFrom().slice(0, 255),
-                subject: message.getSubject().slice(0, 500),
-                date: message.getDate().toISOString(),
-                body: message.getPlainBody().slice(0, 100000),
+    let skipped = 0;
+    // From the last successful run, however long ago: an outage must not lose emails.
+    GmailApp.search(SEARCH + ' after:' + Math.floor(since / 1000)).forEach(
+        function (thread) {
+            // Gmail groups notifications with the same subject into one thread: read every message.
+            thread.getMessages().forEach(function (message) {
+                // Gmail sometimes throws "server error" on one broken message: skip it, keep the rest.
+                try {
+                    if (message.getDate().getTime() < since) return;
+                    emails.push({
+                        message_id: message.getId(),
+                        from: message.getFrom().slice(0, 255),
+                        subject: message.getSubject().slice(0, 500),
+                        date: message.getDate().toISOString(),
+                        body: message.getPlainBody().slice(0, 100000),
+                    });
+                } catch (e) {
+                    skipped++;
+                    console.error(
+                        'Mensaje omitido (' +
+                            thread.getFirstMessageSubject() +
+                            '): ' +
+                            e,
+                    );
+                }
             });
-        });
-    });
+        },
+    );
+
+    console.log(
+        'Correos encontrados desde ' + new Date(since) + ': ' + emails.length,
+    );
 
     for (let i = 0; i < emails.length; i += BATCH) {
         const response = UrlFetchApp.fetch(url, {
@@ -74,7 +93,11 @@ function sendBankEmails() {
                     response.getContentText().slice(0, 500),
             );
         }
+        console.log('SR Gastos: ' + response.getContentText());
     }
+
+    // The rest is already sent; leaving LAST_SUCCESS as is makes the next run retry the skipped ones.
+    if (skipped) throw new Error('Mensajes sin leer: ' + skipped);
 
     props.setProperty('LAST_SUCCESS', String(startedAt));
 }
